@@ -75,11 +75,21 @@ cp "$OUT/base.apk" "$OUT/unsigned.apk"
 ( cd "$OUT" && zip -q -j unsigned.apk dex/classes.dex )
 "$BT/zipalign" -f -p 4 "$OUT/unsigned.apk" "$OUT/aligned.apk"
 
+# Préparation de release : ne jamais inventer une autre clé pour une mise à jour.
+if [ "${MATINBULLE_UNSIGNED_ONLY:-0}" = "1" ]; then
+  echo "APK NON SIGNÉ (ne pas publier) : $OUT/aligned.apk"
+  exit 0
+fi
+
 echo "== signature =="
 # Clé de debug locale (mot de passe public de l'AOSP) : suffisant pour installer
 # et tester l'APK, pas pour une publication sur le Play Store.
 KS="${MATINBULLE_KEYSTORE:-$HOME/.android/matinbulle-debug.jks}"
 if [ ! -f "$KS" ]; then
+  if [ "${MATINBULLE_REQUIRE_EXISTING_KEYSTORE:-0}" = "1" ]; then
+    echo "La clé de signature d’origine est requise pour une mise à jour." >&2
+    exit 1
+  fi
   mkdir -p "$(dirname "$KS")"
   keytool -genkeypair -keystore "$KS" -storetype PKCS12 -alias matinbulle \
     -keyalg RSA -keysize 2048 -validity 10000 \

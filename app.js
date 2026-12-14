@@ -24,7 +24,7 @@ import { alarmPlan, dateKey, tomorrowKey, sessionSteps, validException, secondsU
 import { alarmTestMessage, validateBackup, restoreBackup } from "./safety.mjs";
 
 const KEY = "matinbulle.v1";
-const APP_VERSION = "1.2.1";
+const APP_VERSION = "1.3.0";
 const PROFILES_KEY = "matinbulle.profiles.v1";
 const STARS_KEY = "matinbulle.stars.v2";
 const PREFS_KEY = "matinbulle.prefs.v1";
