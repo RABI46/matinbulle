@@ -116,6 +116,20 @@
               <label for="alarmTime">Heure du réveil</label>
               <input id="alarmTime" type="time" value="07:15" />
             </div>
+            <details class="setting-block">
+              <summary>Demain seulement</summary>
+              <p class="value" id="tomorrowState" role="status"></p>
+              <p class="value" id="tomorrowResume"></p>
+              <div class="row">
+                <label for="tomorrowTime">Heure exceptionnelle</label>
+                <input id="tomorrowTime" type="time" />
+              </div>
+              <div class="btn-row">
+                <button class="btn btn--sm" id="setTomorrow" type="button">Pour demain</button>
+                <button class="btn btn--ghost btn--sm" id="skipTomorrow" type="button">Pas de réveil demain</button>
+                <button class="btn btn--ghost btn--sm" id="clearTomorrow" type="button">Annuler l’exception</button>
+              </div>
+            </details>
             <div class="row row--stack">
               <label class="row-label" for="alarmZone">Fuseau horaire</label>
               <select id="alarmZone"></select>
@@ -176,6 +190,10 @@
           <h1 class="screen-title">Routine du matin</h1>
           <p class="lede" id="routineLede">Une étape à la fois. 31 minutes jusqu'au départ.</p>
 
+          <div class="btn-row routine-modes">
+            <button class="btn btn--ghost btn--sm" id="startExpress" type="button">On est en retard</button>
+            <button class="btn btn--ghost btn--sm" id="routineFocus" type="button" aria-pressed="false">Une chose à la fois</button>
+          </div>
           <section class="card gauge-card" id="gaugeCard" data-level="large" aria-labelledby="gaugeLabel">
             <div class="gauge" id="gauge" role="img" aria-label="Temps restant avant le départ">
               <span class="gauge-fill" id="gaugeFill"></span>

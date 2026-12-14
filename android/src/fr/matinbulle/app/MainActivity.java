@@ -261,11 +261,6 @@ public class MainActivity extends Activity {
         web.evaluateJavascript("window.matinbulleRing && window.matinbulleRing()", null);
     }
 
-    /** Programme (ou annule, avec at <= 0) la sonnerie déléguée au système. */
-    private void scheduleAlarm(long at, String wall, String sound, boolean rise) {
-        AlarmReceiver.schedule(this, at, wall, sound, rise);
-    }
-
     private static boolean isLocal(Uri uri) {
         return uri != null && "https".equals(uri.getScheme()) && HOST.equals(uri.getHost())
                 && uri.getPort() == -1 && uri.getUserInfo() == null;
@@ -366,21 +361,12 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void arm(final long at, final String wall, final String sound, final boolean rise) {
-            web.post(new Runnable() {
-                @Override
-                public void run() {
-                    scheduleAlarm(at, wall, sound, rise);
-                }
-            });
-        }
-
-        @JavascriptInterface
-        public void disarm() {
-            web.post(new Runnable() {
-                @Override
-                public void run() {
-                    scheduleAlarm(0, null, null, false);
+        public void armPlan(long at, String wall, String resume, String sound, boolean rise) {
+            web.post(() -> {
+                try {
+                    AlarmReceiver.schedulePlan(MainActivity.this, at, wall, resume, sound, rise);
+                } catch (RuntimeException failed) {
+                    RingLog.add(MainActivity.this, "BLOCKED", "programmation");
                 }
             });
         }

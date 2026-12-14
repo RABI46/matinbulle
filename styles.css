@@ -1912,6 +1912,11 @@ button:disabled {
   font-size: calc(13.5px * var(--t-boost));
 }
 
+.phone[data-focus="on"] #panel-routine #gaugeCard,
+.phone[data-focus="on"] #panel-routine #routineLede,
+.phone[data-focus="on"] #panel-routine #startExpress,
+.phone[data-focus="on"] #panel-routine #stepReset,
+.phone[data-focus="on"] #panel-routine #stepRestart,
 .phone[data-focus="on"] #panel-routine .steps,
 .phone[data-focus="on"] #panel-routine .rewards,
 .phone[data-focus="on"] #panel-routine .evening {

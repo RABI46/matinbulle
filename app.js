@@ -10,7 +10,6 @@ import {
   formatMinutes,
   formatZoneOffset,
   localZone,
-  nextAlarmInZone,
   parseTime,
   routineMinutes,
   routineRemaining,
@@ -21,6 +20,7 @@ import {
   zonedDate,
 } from "./logic.js";
 import { SOUNDS, schedulePhrase } from "./sounds.js";
+import { alarmPlan, dateKey, tomorrowKey, sessionSteps, validException } from "./flexible.mjs";
 import { alarmTestMessage, validateBackup, restoreBackup } from "./safety.mjs";
 
 const KEY = "matinbulle.v1";
@@ -28,6 +28,8 @@ const APP_VERSION = "1.2.1";
 const PROFILES_KEY = "matinbulle.profiles.v1";
 const STARS_KEY = "matinbulle.stars.v2";
 const PREFS_KEY = "matinbulle.prefs.v1";
+const EXCEPTION_KEY = "matinbulle.alarm-exception.v1";
+let express = false;
 let STEPS = ROUTINE;
 const THEME = { reveil: "nuit", routine: "jour", widgets: "jour", reglages: "jour" };
 const HOLD_MS = 1500;
@@ -53,10 +55,13 @@ let finished = false;
 let lastFired = "";
 /** Instant déjà confié à l'alarme système (0 = annulée). */
 let armedKey = "";
+let lastNativeAt = 0;
+let lastNativeSettings = "";
 
 const save = () => localStorage.setItem(KEY, JSON.stringify(alarm));
 
 const zoneOf = () => alarm.tz || localZone();
+let exception = validException(readJSON(EXCEPTION_KEY, null));
 /** Date « murale » : ses getters donnent l'heure du fuseau choisi. */
 const wallClock = (real = new Date()) => zonedDate(zoneOf(), real);
 
@@ -361,13 +366,14 @@ function renderDays() {
 }
 
 function renderAlarm(now = new Date()) {
-  const next = nextAlarmInZone(alarm, zoneOf(), now);
+  const selected = alarmPlan(alarm, zoneOf(), exception, now);
+  const next = selected.next;
   $("alarmTime").value = alarm.time;
-  $("nextTime").textContent = next ? formatClock(next.wall) : alarm.time;
+  $("nextTime").textContent = next ? next.time : alarm.time;
   $("nextMeta").textContent = alarm.enabled
     ? next
-      ? `dans ${formatCountdown(next.at - now)} · ${daysLabel(alarm.days)}`
-      : "aucun jour sélectionné"
+      ? `dans ${formatCountdown(next.at - now)} · ${next.kind === "once" ? "exception" : daysLabel(alarm.days)}`
+      : "aucune sonnerie programmée"
     : "réveil désactivé";
   $("alarmPill").textContent = alarm.enabled ? "Réveil actif" : "Réveil désactivé";
   $("alarmPill").dataset.off = String(!alarm.enabled);
@@ -376,47 +382,83 @@ function renderAlarm(now = new Date()) {
   $("voice").setAttribute("aria-checked", String(alarm.voice));
   $("soundName").textContent = currentSound().name;
 
-  $("wSmallTime").textContent = alarm.time;
+  $("wSmallTime").textContent = next?.time ?? alarm.time;
   $("wSmallCount").textContent = alarm.enabled && next ? `dans ${formatCountdown(next.at - now)}` : "désactivé";
-  $("wMidTime").textContent = alarm.time;
-  $("wMidDays").textContent = daysLabel(alarm.days);
-  $("wLargeTime").textContent = alarm.time;
+  $("wMidTime").textContent = next?.time ?? alarm.time;
+  $("wMidDays").textContent = next?.kind === "once" ? "Réveil exceptionnel" : daysLabel(alarm.days);
+  $("wLargeTime").textContent = next?.time ?? alarm.time;
   $("wLargeCount").textContent = alarm.enabled && next ? `dans ${formatCountdown(next.at - now)}` : "désactivé";
       $("wLargeSteps").innerHTML = STEPS.map(
       (s, i) =>
         `<span data-current="${i === step && !finished}">${i + 1}. ${escapeHTML(s.name)}</span>`,
     ).join("");
 
-    armNative(alarm.enabled ? next : null);
+    armNative(selected, now);
+    renderException(now);
     renderZone(now);
     pushWidget();
 }
 
-/** Heure murale visée, telle que la page l'a calculée : « 2026-11-25T07:15 ». */
-const wallKey = (wall) =>
-  `${wall.getFullYear()}-${String(wall.getMonth() + 1).padStart(2, "0")}-${String(
-    wall.getDate(),
-  ).padStart(2, "0")}T${formatClock(wall)}`;
-
-/**
- * Confie la prochaine sonnerie au système : elle sonne même l'app fermée.
- * L'heure murale accompagne l'instant, pour qu'un redémarrage dans un autre
- * fuseau sonne à la même heure de montre, pas au même instant absolu.
- */
-function armNative(next) {
-  const at = next ? next.at.getTime() : 0;
-  const wall = next ? wallKey(next.wall) : "";
-  const key = `${at}|${wall}|${alarm.sound}|${alarm.rise}`;
-  if (key === armedKey || !window.AndroidBridge?.arm) return;
-  armedKey = key;
+function armNative({next, queue}, now) {
+  const bridge = window.AndroidBridge;
+  if (!bridge?.armPlan) return;
+  const at = next?.at.getTime() ?? 0;
+  const resume = JSON.stringify(queue.slice(1).map(entry => [entry.at.getTime(), entry.wallKey]));
+  const key = `${at}|${resume}|${zoneOf()}|${alarm.sound}|${alarm.rise}`;
+  if (key === armedKey) return;
+  const settings = JSON.stringify([alarm, exception]);
+  // Laisse Android délivrer une alarme qui vient d’arriver avant de remplacer son intent.
+  if (lastNativeSettings === settings && lastNativeAt > 0 && now.getTime() >= lastNativeAt
+      && now.getTime() - lastNativeAt < 60_000) return;
   try {
-    if (at) window.AndroidBridge.arm(at, wall, alarm.sound, alarm.rise);
-    else window.AndroidBridge.disarm();
+    bridge.armPlan(at, next?.wallKey ?? "", resume, alarm.sound, alarm.rise);
+    armedKey = key;
+    lastNativeSettings = settings;
+    lastNativeAt = at;
   } catch {
-    // Pas de pont (navigateur) : la page reste seule à surveiller l'heure.
     armedKey = "";
   }
 }
+
+function renderException(now = new Date()) {
+  const tomorrow = tomorrowKey(zoneOf(), now);
+  const next = alarmPlan(alarm, zoneOf(), exception, now).next;
+  // Conserver l’exception de la veille jusqu’après la fenêtre de rattrapage.
+  const currentDate = dateKey(zoneOf(),now);
+  const active = exception && exception.date >= currentDate;
+  $("clearTomorrow").disabled = !active;
+  $("tomorrowState").textContent = !active ? "Aucun changement prévu."
+    : exception.mode === "skip" ? `Pas de réveil le ${exception.date.split("-").reverse().join("/")}.`
+      : `Exception le ${exception.date.split("-").reverse().join("/")} à ${exception.time}.`;
+  $("tomorrowResume").textContent = !active ? ""
+    : !alarm.enabled ? "Le réveil principal est désactivé."
+    : !next ? "Aucune prochaine sonnerie."
+    : next.kind === "once" ? "Le planning habituel reprend ensuite."
+    : `Prochain réveil habituel : ${next.date.split("-").reverse().join("/")} à ${next.time}.`;
+  if (!$("tomorrowTime").value || $("tomorrowTime").dataset.date !== tomorrow) {
+    $("tomorrowTime").value = exception?.date === tomorrow && exception.mode === "time" ? exception.time : alarm.time;
+    $("tomorrowTime").dataset.date = tomorrow;
+  }
+}
+
+function setException(mode) {
+  const time = $("tomorrowTime").value;
+  if (mode === "time" && !parseTime(time)) return;
+  const value = mode ? {date:tomorrowKey(zoneOf()),mode,...(mode === "time" ? {time} : {})} : null;
+  try {
+    if (value) localStorage.setItem(EXCEPTION_KEY,JSON.stringify(value));
+    else localStorage.removeItem(EXCEPTION_KEY);
+    exception = value;
+    renderAlarm();
+    announce(value ? $("tomorrowState").textContent : "Planning habituel rétabli.");
+  } catch {
+    announce("Impossible d’enregistrer le changement.");
+  }
+}
+
+$("setTomorrow").addEventListener("click", () => setException("time"));
+$("skipTomorrow").addEventListener("click", () => setException("skip"));
+$("clearTomorrow").addEventListener("click", () => setException(null));
 
 /* ---------- fuseau horaire ---------- */
 function renderZone(now = new Date()) {
@@ -578,7 +620,10 @@ function renderRoutine() {
   $("stepTimer").textContent = done ? "C'est l'heure" : formatMinutes(remaining);
   $("stepTimer").dataset.done = String(remaining === 0 || done);
   $("stepBar").style.width = done || !current ? "0%" : `${(remaining / current.seconds) * 100}%`;
-  $("stepNext").textContent = done ? "Revenir au début" : started ? "Étape suivante" : "Démarrer";
+  const focus = prefs.oneThing && started && !finished;
+  $("stepNext").textContent = done ? "Revenir au début" : started ? (focus ? "C’est fait" : "Étape suivante") : "Démarrer";
+  $("routineLede").textContent = express ? "Routine express · ne change pas la routine habituelle."
+    : `Une étape à la fois. ${routineMinutes(STEPS)} minutes jusqu’au départ.`;
   $("stepRestart").disabled = done || !started;
 
   $("stepsList").innerHTML = STEPS.map((s, i) => {
@@ -586,7 +631,7 @@ function renderRoutine() {
     return `<li data-state="${state}"><span class="step-dot" aria-hidden="true">${state === "done" ? "✓" : i + 1}</span><span>${escapeHTML(s.name)}</span><span class="step-dur">${Math.round(s.seconds / 60)} min</span></li>`;
   }).join("");
 
-  $("phone").dataset.focus = prefs.oneThing && started && !finished ? "on" : "off";
+  $("phone").dataset.focus = focus ? "on" : "off";
   renderGauge(wallClock());
 }
 
@@ -615,7 +660,9 @@ function pulse() {
   navigator.vibrate?.(20);
 }
 
-function startRoutine() {
+function startRoutine(mode = express) {
+  express = mode;
+  STEPS = sessionSteps(activeProfile().steps, express);
   finished = false;
   started = true;
   running = true;
@@ -627,19 +674,26 @@ function startRoutine() {
   announce(stepStartText(0));
 }
 
+$("startExpress").addEventListener("click", () => {
+  if (!started || finished || window.confirm("Remplacer la session en cours par la routine express ?")) startRoutine(true);
+});
+$("routineFocus").addEventListener("click", () => {
+  prefs.oneThing = !prefs.oneThing;
+  savePrefs();
+  applyPrefs();
+  renderRoutine();
+  if (prefs.oneThing && started && !finished) $("stepNext").focus();
+});
+
 $("stepNext").addEventListener("click", () => {
   if (finished) {
-    step = 0;
-    remaining = STEPS[0].seconds;
-    started = false;
-    running = false;
-    finished = false;
+    resetRoutine();
   } else if (!started) {
     startRoutine();
     return;
   } else if (step < STEPS.length - 1) {
     const ended = step;
-    awardStar(ended);
+    if (!express) awardStar(ended);
     step += 1;
     remaining = STEPS[step].seconds;
     running = true;
@@ -647,7 +701,7 @@ $("stepNext").addEventListener("click", () => {
     speak(`${stepEndText(ended)} ${stepStartText(step)}`);
     announce(stepStartText(step));
   } else {
-    awardStar(step);
+    if (!express) awardStar(step);
     finished = true;
     running = false;
     celebrate(18);
@@ -659,11 +713,7 @@ $("stepNext").addEventListener("click", () => {
 });
 
 $("stepReset").addEventListener("click", () => {
-  step = 0;
-  remaining = STEPS[0].seconds;
-  started = false;
-  running = false;
-  finished = false;
+  resetRoutine();
   shutUp();
   renderRoutine();
   renderAlarm(new Date());
@@ -818,6 +868,8 @@ $("tryNow").addEventListener("click", openRing);
 
 /* ---------- profils, routine et objectif ---------- */
 function resetRoutine() {
+  express = false;
+  STEPS = activeProfile().steps;
   step = 0;
   remaining = STEPS[0].seconds;
   started = false;
@@ -983,6 +1035,7 @@ function applyPrefs() {
   $("phone").dataset.text = text;
   $("phone").dataset.contrast = String(Boolean(prefs.contrast));
   $("textSize").value = text;
+  $("routineFocus").setAttribute("aria-pressed", String(Boolean(prefs.oneThing)));
   $("oneThing").setAttribute("aria-checked", String(Boolean(prefs.oneThing)));
   $("contrast").setAttribute("aria-checked", String(Boolean(prefs.contrast)));
 }
@@ -1254,10 +1307,10 @@ let lastWidget = "";
 function pushWidget() {
   const bridge = window.AndroidBridge;
   if (!bridge?.widget) return;
-  const next = nextAlarmInZone(alarm, zoneOf(), new Date());
+  const next = alarmPlan(alarm, zoneOf(), exception).next;
   const data = JSON.stringify({
-    time: alarm.time,
-    meta: alarm.enabled && next ? daysLabel(alarm.days) : "Réveil désactivé",
+    time: next?.time ?? alarm.time,
+    meta: next ? (next.kind === "once" ? "Réveil exceptionnel" : daysLabel(alarm.days)) : "Aucune sonnerie programmée",
     stars: todayIndexes().length,
     steps: STEPS.slice(0, 4).map((s, i) => `${i + 1}. ${s.name}`),
   });
@@ -1277,7 +1330,7 @@ const GRACE = 10 * 60_000;
 function dueNow(now) {
   if (!alarm.enabled) return null;
   // Un réveil manqué pendant que la page dormait sonne encore, avec du retard.
-  const next = nextAlarmInZone(alarm, zoneOf(), new Date(now.getTime() - GRACE));
+  const next = alarmPlan(alarm, zoneOf(), exception, new Date(now.getTime() - GRACE)).next;
   return next && next.at.getTime() <= now.getTime() ? next : null;
 }
 
@@ -1296,7 +1349,7 @@ function tick() {
     }
     renderRoutine();
   }
-  if ($("ring").hidden) {
+  if ($("ring").hidden && !window.AndroidBridge?.nativeAlarm?.()) {
     const due = dueNow(now);
     if (due && due.at.toISOString() !== lastFired) {
       lastFired = due.at.toISOString();

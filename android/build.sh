@@ -23,7 +23,7 @@ rm -rf "$OUT"
 mkdir -p "$OUT/assets/www" "$OUT/assets/sounds" "$OUT/gen" "$OUT/classes" "$OUT/dex"
 
 echo "== pages embarquées =="
-cp "$ROOT/index.html" "$ROOT/app.js" "$ROOT/logic.js" "$ROOT/safety.mjs" "$ROOT/sounds.js" "$ROOT/styles.css" \
+cp "$ROOT/index.html" "$ROOT/app.js" "$ROOT/logic.js" "$ROOT/safety.mjs" "$ROOT/flexible.mjs" "$ROOT/sounds.js" "$ROOT/styles.css" \
   "$OUT/assets/www/"
 cp "$AND/bridge.js" "$OUT/assets/www/bridge.js"
 cp "$AND/fonts/fonts.css" "$OUT/assets/www/"

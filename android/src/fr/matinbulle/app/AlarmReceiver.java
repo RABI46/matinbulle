@@ -1,6 +1,8 @@
 package fr.matinbulle.app;
 
 import android.app.AlarmManager;
+import org.json.JSONArray;
+import org.json.JSONException;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -40,36 +42,72 @@ public class AlarmReceiver extends BroadcastReceiver {
     /** Sonnerie choisie et montée en volume, retenues avec l'alarme. */
     private static final String KEY_SOUND = "armedSound";
     private static final String KEY_RISE = "armedRise";
+    private static final String KEY_EFFECTIVE_INSTANT = "armedAbsolute";
+    private static final String KEY_QUEUE = "armedQueue";
+    private static final String EXTRA_ARMED_AT = "matinbulle.armedAt";
 
-    /**
-     * Programme (ou annule, avec at <= 0) la sonnerie et retient l'instant et
-     * l'heure murale : AlarmManager oublie tout au redémarrage, et un instant
-     * absolu ne survit pas à un changement de fuseau.
-     */
+    private static SharedPreferences prefs(Context context) {
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    /** Réserve les occurrences suivantes même si l’interface n’est plus ouverte. */
+    static void schedulePlan(Context context, long at, String wall, String resume, String sound, boolean rise) {
+        prefs(context).edit().putBoolean(KEY_EFFECTIVE_INSTANT, true)
+                .putString(KEY_QUEUE, at > 0 && resume != null && resume.length() <= 240 ? resume : "[]").apply();
+        schedule(context, at, wall, sound, rise);
+    }
+
     static void schedule(Context context, long at, String wall, String sound, boolean rise) {
         AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (am == null) return;
-        Intent intent = new Intent(context, AlarmReceiver.class);
+        Intent intent = new Intent(context, AlarmReceiver.class).putExtra(EXTRA_ARMED_AT, at);
         PendingIntent ring = PendingIntent.getBroadcast(context, REQUEST, intent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        SharedPreferences prefs = prefs(context);
         if (at <= 0) {
             am.cancel(ring);
-            prefs.edit().remove(KEY_AT).remove(KEY_WALL).apply();
+            prefs.edit().remove(KEY_AT).remove(KEY_WALL).remove(KEY_QUEUE).apply();
             RingLog.add(context, "DISARM", null);
             return;
         }
         prefs.edit().putLong(KEY_AT, at).putString(KEY_WALL, wall)
                 .putString(KEY_SOUND, sound).putBoolean(KEY_RISE, rise).apply();
         try {
-            // setAlarmClock : exacte, réveille l'appareil, visible dans la barre d'état.
             am.setAlarmClock(new AlarmManager.AlarmClockInfo(at, null), ring);
             RingLog.add(context, "ARM", hourOf(wall));
         } catch (SecurityException refused) {
-            // Alarme exacte refusée : heure approximative, et l'écran Santé le dit.
-            am.set(AlarmManager.RTC_WAKEUP, at, ring);
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, ring);
             RingLog.add(context, "INEXACT", hourOf(wall));
         }
+    }
+
+    static long atAfterBoot(Context context) {
+        long at = armedAt(context);
+        if (prefs(context).getBoolean(KEY_EFFECTIVE_INSTANT, false)) return at;
+        long legacy = resolveWall(armedWall(context));
+        return legacy > 0 ? legacy : at;
+    }
+
+    static void finishOccurrence(Context context, long now) {
+        long resume = 0;
+        String wall = null;
+        JSONArray remaining = new JSONArray();
+        try {
+            JSONArray queue = new JSONArray(prefs(context).getString(KEY_QUEUE, "[]"));
+            for (int i = 0; i < Math.min(queue.length(), 2); i++) {
+                JSONArray entry = queue.optJSONArray(i);
+                if (entry == null || entry.optLong(0) <= now) continue;
+                if (resume == 0) {
+                    resume = entry.optLong(0);
+                    wall = entry.optString(1);
+                } else {
+                    remaining.put(entry);
+                }
+            }
+        } catch (JSONException invalidQueue) {
+            RingLog.add(context, "BLOCKED", "file de réveils illisible");
+        }
+        schedulePlan(context, resume, wall, remaining.toString(), armedSound(context), armedRise(context));
     }
 
     /** Sonnerie choisie pour le réveil ("bulles" par défaut). */
@@ -189,11 +227,23 @@ public class AlarmReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
         boolean test = intent != null && intent.getBooleanExtra(EXTRA_TEST, false);
+        long current = armedAt(context);
+        if (!test && (current <= 0
+                || (intent != null && intent.getLongExtra(EXTRA_ARMED_AT, current) != current))) return;
         String wall = test ? null : armedWall(context);
+        String sound = armedSound(context);
+        boolean rise = armedRise(context);
+        if (!test) {
+            try {
+                finishOccurrence(context, System.currentTimeMillis());
+            } catch (RuntimeException failed) {
+                RingLog.add(context, "BLOCKED", "réveil suivant");
+            }
+        }
         try {
             // Une alarme exacte autorise le démarrage d'un service de premier
             // plan depuis l'arrière-plan : c'est lui qui porte le son.
-            RingService.start(context, wall, armedSound(context), armedRise(context));
+            RingService.start(context, wall, sound, rise);
             RingLog.add(context, test ? "TEST_FIRE" : "FIRE", test ? "test" : hourOf(wall));
         } catch (RuntimeException refused) {
             RingLog.add(context, "BLOCKED", test ? "test" : hourOf(wall));

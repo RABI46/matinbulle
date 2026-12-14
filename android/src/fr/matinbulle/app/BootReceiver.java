@@ -21,9 +21,7 @@ public class BootReceiver extends BroadcastReceiver {
             return;
         }
         String wall = AlarmReceiver.armedWall(context);
-        // Ancienne version sans heure murale : on retombe sur l'instant mémorisé.
-        long at = AlarmReceiver.resolveWall(wall);
-        if (at <= 0) at = AlarmReceiver.armedAt(context);
+        long at = AlarmReceiver.atAfterBoot(context);
         long now = System.currentTimeMillis();
         if (at > now) {
             AlarmReceiver.schedule(context, at, wall,
@@ -34,8 +32,8 @@ public class BootReceiver extends BroadcastReceiver {
         // page, on signale le réveil manqué ; au-delà, il est trop tard.
         if (at > 0 && now - at <= AlarmReceiver.GRACE) {
             AlarmReceiver.notifyMissed(context, wall);
-            // Réveil consommé : la page recalculera la prochaine occurrence.
-            AlarmReceiver.schedule(context, 0, null, null, false);
+
         }
+        if (at > 0) AlarmReceiver.finishOccurrence(context, now);
     }
 }
