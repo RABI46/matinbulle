@@ -20,7 +20,7 @@ import {
   zonedDate,
 } from "./logic.js";
 import { SOUNDS, schedulePhrase } from "./sounds.js";
-import { alarmPlan, dateKey, tomorrowKey, sessionSteps, validException } from "./flexible.mjs";
+import { alarmPlan, dateKey, tomorrowKey, sessionSteps, validException, secondsUntil, stepClockLabel } from "./flexible.mjs";
 import { alarmTestMessage, validateBackup, restoreBackup } from "./safety.mjs";
 
 const KEY = "matinbulle.v1";
@@ -50,6 +50,8 @@ const alarm = {
 let step = 0;
 let remaining = STEPS[0].seconds;
 let running = false;
+let paused = false;
+let stepDeadline = 0;
 let started = false;
 let finished = false;
 let lastFired = "";
@@ -126,7 +128,7 @@ STEPS = activeProfile().steps;
 
 const saveProfiles = () => localStorage.setItem(PROFILES_KEY, JSON.stringify(profiles));
 
-const prefs = { text: "normal", oneThing: false, contrast: false, ...readJSON(PREFS_KEY, {}) };
+const prefs = { text: "normal", oneThing: true, contrast: false, hideTimer: false, ...readJSON(PREFS_KEY, {}) };
 const savePrefs = () => localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
 
 function readStars() {
@@ -617,9 +619,17 @@ function renderRoutine() {
   const done = finished;
   $("stepIndex").textContent = done ? "Terminé" : `Étape ${step + 1} sur ${STEPS.length}`;
   $("stepName").textContent = done ? "Routine terminée" : current.name;
-  $("stepNote").textContent = done ? "Sortie prête. Bonne journée." : current.note;
-  $("stepTimer").textContent = done ? "C'est l'heure" : formatMinutes(remaining);
-  $("stepTimer").dataset.done = String(remaining === 0 || done);
+  $("stepNote").textContent = done ? "Tu as terminé la routine du matin." : current.note;
+  $("stepNote").hidden = !done && !current.note;
+  const timeLabel = stepClockLabel({remaining,paused,finished:done});
+  if ($("stepTimer").textContent !== timeLabel) $("stepTimer").textContent = timeLabel;
+  $("stepTimer").hidden = prefs.hideTimer && !done;
+  $("stepMeter").hidden = prefs.hideTimer || done;
+  $("stepTimer").dataset.done = String(paused || remaining === 0 || done);
+  const pauseButton = $("stepPause");
+  pauseButton.hidden = !started || done || prefs.hideTimer || (remaining <= 0 && !paused);
+  pauseButton.textContent = paused ? "Reprendre" : "Pause";
+  pauseButton.setAttribute("aria-label", paused ? "Reprendre le minuteur" : "Mettre le minuteur en pause");
   $("stepBar").style.setProperty("--step-progress", done || !current ? "0%" : `${(remaining / current.seconds) * 100}%`);
   const following = !done && STEPS[step + 1];
   $("routineNext").hidden = !following;
@@ -664,14 +674,35 @@ function pulse() {
   navigator.vibrate?.(20);
 }
 
+function runStepTimer() {
+  paused = false;
+  running = remaining > 0;
+  stepDeadline = performance.now() + remaining * 1000;
+}
+
+$("stepPause").addEventListener("click", () => {
+  if (!started || finished) return;
+  if (paused) {
+    runStepTimer();
+    announce("Minuteur repris.");
+  } else if (running) {
+    remaining = secondsUntil(stepDeadline, performance.now());
+    running = false;
+    paused = remaining > 0;
+    shutUp();
+    if (paused) announce("Minuteur en pause.");
+  }
+  renderRoutine();
+});
+
 function startRoutine(mode = express) {
   express = mode;
   STEPS = sessionSteps(activeProfile().steps, express);
   finished = false;
   started = true;
-  running = true;
   step = 0;
   remaining = STEPS[0].seconds;
+  runStepTimer();
   renderRoutine();
   renderAlarm(new Date());
   speak(stepStartText(0));
@@ -700,7 +731,7 @@ $("stepNext").addEventListener("click", () => {
     if (!express) awardStar(ended);
     step += 1;
     remaining = STEPS[step].seconds;
-    running = true;
+    runStepTimer();
     pulse();
     speak(`${stepEndText(ended)} ${stepStartText(step)}`);
     announce(stepStartText(step));
@@ -708,7 +739,8 @@ $("stepNext").addEventListener("click", () => {
     if (!express) awardStar(step);
     finished = true;
     running = false;
-    celebrate(18);
+    paused = false;
+    if (!prefs.oneThing && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) celebrate(18);
     speak(`${stepEndText(step)} Routine terminée. Bonne journée.`);
     announce("Routine terminée. Bonne journée.");
   }
@@ -727,7 +759,7 @@ $("stepReset").addEventListener("click", () => {
 $("stepRestart").addEventListener("click", () => {
   if (finished || !started || !STEPS[step]) return;
   remaining = STEPS[step].seconds;
-  running = true;
+  runStepTimer();
   shutUp();
   renderRoutine();
   renderAlarm(new Date());
@@ -878,6 +910,8 @@ function resetRoutine() {
   remaining = STEPS[0].seconds;
   started = false;
   running = false;
+  paused = false;
+  stepDeadline = 0;
   finished = false;
 }
 
@@ -1038,12 +1072,20 @@ function applyPrefs() {
   prefs.text = text;
   $("phone").dataset.text = text;
   $("phone").dataset.contrast = String(Boolean(prefs.contrast));
+  $("phone").dataset.hideTimer = String(Boolean(prefs.hideTimer));
+  $("hideRoutineTimer").setAttribute("aria-checked", String(Boolean(prefs.hideTimer)));
   $("textSize").value = text;
   $("routineFocus").setAttribute("aria-pressed", String(Boolean(prefs.oneThing)));
   $("oneThing").setAttribute("aria-checked", String(Boolean(prefs.oneThing)));
   $("contrast").setAttribute("aria-checked", String(Boolean(prefs.contrast)));
 }
 
+$("hideRoutineTimer").addEventListener("click", () => {
+  prefs.hideTimer = !prefs.hideTimer;
+  savePrefs();
+  applyPrefs();
+  renderRoutine();
+});
 $("textSize").addEventListener("change", (event) => {
   prefs.text = event.target.value;
   savePrefs();
@@ -1346,13 +1388,13 @@ function tick() {
   if (dayStamp(wall) !== shownDay) renderStars();
   renderAlarm(now);
   if (running) {
-    remaining = Math.max(0, remaining - 1);
-    if (remaining === 0) {
-      running = false;
-      navigator.vibrate?.(20);
-      speak(stepEndText(step));
+    const updated = secondsUntil(stepDeadline, performance.now());
+    if (updated !== remaining) {
+      remaining = updated;
+      // On ne valide rien automatiquement et on ne fait aucun bruit à zéro.
+      if (remaining === 0) running = false;
+      renderRoutine();
     }
-    renderRoutine();
   }
   if ($("ring").hidden && !window.AndroidBridge?.nativeAlarm?.()) {
     const due = dueNow(now);

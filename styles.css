@@ -2094,8 +2094,7 @@ button:disabled {
 .routine-detail .step-restart { width: auto; margin: 0; }
 .routine-mode-selected { font-weight: 800; }
 .routine-modes [aria-pressed="true"] { background: var(--surface-2); border-color: var(--action); }
-.phone[data-focus="on"] #panel-routine .routine-next,
-.phone[data-focus="on"] #panel-routine .step-note { display: none; }
+.phone[data-focus="on"] #panel-routine .routine-next { display: none; }
 .phone[data-focus="on"] .routine-action { padding-top: 22px; }
 @media (max-width: 360px), (max-height: 740px) {
   .routine-hero { min-height: 268px; padding-top: 36px; padding-bottom: 46px; }
@@ -2104,3 +2103,23 @@ button:disabled {
 @media (prefers-reduced-motion: reduce) {
   .routine-hero .bar span { transition: none; }
 }
+
+/* Le mode concentré ne retire jamais l’instruction de l’étape. */
+.routine-hero .step-index { text-transform: none; letter-spacing: .035em; }
+.routine-hero .step-note {
+  margin: 10px 0 0;
+  color: #284657;
+  line-height: 1.4;
+  max-width: 35ch;
+  overflow-wrap: anywhere;
+}
+.routine-action #stepPause {
+  justify-self: center;
+  min-height: 45px;
+  min-width: 106px;
+  margin-top: 10px;
+}
+.phone[data-hide-timer="true"] .routine-step-grid { grid-template-columns: minmax(0,1fr); }
+.phone[data-hide-timer="true"] .routine-step-body { grid-column: 1; }
+.phone[data-hide-timer="true"] .routine-hero .step-index { margin-left: 0; }
+.phone[data-focus="on"] #panel-routine .is-tapped { animation: none; }

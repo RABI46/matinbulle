@@ -44,14 +44,16 @@ export function validateBackup(text, soundIds) {
     if (!named(id) || !record(map) || !Object.entries(map).every(([day,list]) =>
       /^\d{4}-\d{2}-\d{2}$/.test(day) && Array.isArray(list) && list.length <= 100 && list.every(i => integer(i,0,99)))) throw Error("Étoiles");
   }
-  if (!record(prefs) || !["normal","grand","max"].includes(prefs.text) || typeof prefs.oneThing !== "boolean" || typeof prefs.contrast !== "boolean") {
+  if (!record(prefs) || !["normal","grand","max"].includes(prefs.text) || typeof prefs.oneThing !== "boolean" || typeof prefs.contrast !== "boolean"
+      || (Object.prototype.hasOwnProperty.call(prefs,"hideTimer") && typeof prefs.hideTimer !== "boolean")) {
     throw Error("Préférences");
   }
   return {
     alarm: {time:alarm.time,days:alarm.days,enabled:alarm.enabled,rise:alarm.rise,sound:alarm.sound,tz:alarm.tz,voice:alarm.voice},
     profiles: {active:profiles.active,list:profiles.list.map(p => ({id:p.id,name:p.name,
       steps:p.steps.map(s => ({name:s.name,note:s.note,seconds:s.seconds})),goal:{label:p.goal.label,stars:p.goal.stars}}))},
-    stars, prefs:{text:prefs.text,oneThing:prefs.oneThing,contrast:prefs.contrast},
+    stars, prefs:{text:prefs.text,oneThing:prefs.oneThing,contrast:prefs.contrast,
+      ...(typeof prefs.hideTimer === "boolean" ? {hideTimer:prefs.hideTimer} : {})},
   };
 }
 

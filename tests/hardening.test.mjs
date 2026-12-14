@@ -52,3 +52,13 @@ test("le pont Android reste sur l’origine existante et le build inclut la vali
   assert.match(native, /ACTION_OPEN_DOCUMENT/);
   assert.match(script, /safety\.mjs/);
 });
+
+test("une sauvegarde conserve le choix de masquer le minuteur", () => {
+  const x = data();
+  x.prefs.hideTimer = true;
+  assert.equal(validateBackup(JSON.stringify(x)).prefs.hideTimer,true);
+  x.prefs.hideTimer = false;
+  assert.equal(validateBackup(JSON.stringify(x)).prefs.hideTimer,false);
+  x.prefs.hideTimer = "oui";
+  assert.throws(() => validateBackup(JSON.stringify(x)));
+});

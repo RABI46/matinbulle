@@ -94,6 +94,12 @@ La routine affiche l’étape et le temps restant avant les détails. Le bouton 
 
 Les couleurs d’état sont toujours accompagnées d’un libellé. Les contrastes sont vérifiés dans `check.mjs`.
 
+### Un matin à son rythme
+
+Pour une nouvelle installation, « Une chose à la fois » est activé par défaut ; le choix déjà enregistré est conservé. Le minuteur peut être mis en pause ou masqué dans Réglages → Confort. Il n’avance jamais vers l’étape suivante à la place de l’enfant. La routine et les appels à l’action ne sont pas un outil de soin.
+
+La [note de conception](docs/design/bleu-de-brume-tdah.md) décrit les principes et leurs sources. Pour réinstaller le skill de finition dans ce projet : `npx skills add https://github.com/anthropics/skills --skill frontend-design --agent codex`.
+
 ## Captures historiques (avant Bleu de brume)
 
 Les 17 captures de `shots/` ont été prises pendant la vérification, une par état d'écran. Elles ne sont pas chargées par la maquette : ce sont des documents, pas des ressources.

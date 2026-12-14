@@ -1,4 +1,4 @@
-import { DAYS, WEEK, parseTime, zoneOffsetMinutes } from "./logic.js";
+import { DAYS, WEEK, formatMinutes, parseTime, zoneOffsetMinutes } from "./logic.js";
 
 const DAY_MS = 86400000;
 const weekdays = DAYS.map(x => x.key);
@@ -71,3 +71,11 @@ const QUICK = [
 ];
 
 export const sessionSteps = (regular, express) => express ? QUICK.map(s=>({...s})) : regular;
+
+/** Le chrono reste indicatif : zéro n’affirme jamais que l’étape est terminée. */
+export const secondsUntil = (deadline, now) => Math.max(0, Math.ceil((deadline - now) / 1000));
+export function stepClockLabel({remaining, paused, finished}) {
+  if (finished) return "Bien joué !";
+  if (paused) return "En pause";
+  return remaining > 0 ? formatMinutes(remaining) : "Continue à ton rythme";
+}

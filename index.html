@@ -143,18 +143,19 @@
             <div class="routine-step-grid">
               <div class="routine-step-body">
                 <h2 class="step-name" id="stepName">Se lever</h2>
+                <p class="step-note" id="stepNote">Les deux pieds au sol, puis debout.</p>
                 <p class="step-timer" id="stepTimer" role="timer" aria-live="off">1 min</p>
               </div>
-              <div class="bar" aria-hidden="true"><span id="stepBar"></span></div>
+              <div class="bar" id="stepMeter" aria-hidden="true"><span id="stepBar"></span></div>
             </div>
           </div>
           <div class="routine-action">
             <p class="routine-next" id="routineNext">Ensuite : <strong id="nextStepName">Se laver</strong></p>
             <button class="btn" id="stepNext" type="button">Démarrer</button>
+            <button class="btn btn--ghost btn--sm" id="stepPause" type="button" hidden>Pause</button>
             <button class="btn btn--ghost" id="startExpress" type="button">On est en retard</button>
           </div>
           <div class="routine-detail">
-            <p class="step-note" id="stepNote">Les deux pieds au sol, puis debout.</p>
             <p class="value" id="routineLede">Une étape à la fois. 31 minutes jusqu'au départ.</p>
             <div class="btn-row routine-modes">
               <button class="btn btn--ghost btn--sm" id="routineFocus" type="button" aria-pressed="false">Une chose à la fois</button>
@@ -274,10 +275,13 @@
               </select>
             </div>
             <div class="row">
-              <p id="oneLabel">Une seule chose à la fois</p>
+              <div><p id="oneLabel">Une chose à la fois</p><p class="value">Masque la liste pendant la routine.</p></div>
               <button class="switch" id="oneThing" role="switch" aria-checked="false" aria-labelledby="oneLabel"></button>
             </div>
-            <p class="value">Masque les listes pendant la routine.</p>
+            <div class="row">
+              <div><p id="hideRoutineTimerLabel">Masquer le temps</p><p class="value">La routine reste utilisable sans voir le minuteur.</p></div>
+              <button class="switch" id="hideRoutineTimer" type="button" role="switch" aria-checked="false" aria-labelledby="hideRoutineTimerLabel"></button>
+            </div>
             <div class="row">
               <p id="contrastLabel">Contraste renforcé</p>
               <button class="switch" id="contrast" role="switch" aria-checked="false" aria-labelledby="contrastLabel"></button>
