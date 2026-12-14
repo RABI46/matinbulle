@@ -2,7 +2,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="fr.matinbulle.app">
 
-    <uses-permission android:name="android.permission.INTERNET" />
     <!-- Réveil : alarme exacte, écran de sonnerie par-dessus le verrouillage. -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
@@ -21,6 +20,7 @@
         android:icon="@mipmap/ic_launcher"
         android:theme="@style/AppTheme"
         android:allowBackup="true"
+        android:usesCleartextTraffic="false"
         android:supportsRtl="true"
         android:hardwareAccelerated="true">
 

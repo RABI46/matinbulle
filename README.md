@@ -29,9 +29,15 @@ Attendu : `checks ok — 41 tokens, ratios mesurés`, code de sortie 0. Node 18 
 - **Fuseaux et annonces** : décalages calculés pour `Europe/Paris` et `Asia/Tokyo` sur un instant donné, heure murale, prochain réveil selon le fuseau (07:15 le mercredi à Tokyo = 22:15 le mardi en UTC) et le passage à l'heure d'été du 29 mars 2026 (une heure volée : 4 h 45 au lieu de 5 h 45). Côté voix : synthèse `fr-FR`, annonce de début de première étape, de fin d'étape, de fin de routine, et présence du sélecteur de fuseau dans `index.html`.
 - **Garde-fous du geste d'arrêt** : bouton de maintien présent, aucune étoile à toucher (`class="stars"` interdit), `HOLD_MS = 1500` dans `app.js`, et l'écran « Tu es debout. » avec une seule action, « Je suis levé ».
 
+## Vérifications complémentaires
+
+`node --test tests/hardening.test.mjs` couvre les messages du test de réveil, la validation et la restauration des sauvegardes, et quelques garde-fous du code Android. Sur Android, tester aussi les deux états d’autorisation des alarmes exactes, l’écran verrouillé, puis un vrai aller-retour du fichier local. Vérifier que le prochain réveil normal n’a pas bougé après un test.
+
 ## Application Android
 
-La même interface est empaquetée en APK natif (`android/`), sans Gradle ni Capacitor : `aapt2`, `javac`, `d8`, `zipalign`, `apksigner`. La page est embarquée dans `assets/www` et servie à la WebView sous `https://matinbulle.local`.
+La même interface est empaquetée en APK natif (`android/`), sans Gradle ni Capacitor : `aapt2`, `javac`, `d8`, `zipalign`, `apksigner`. La page est embarquée dans `assets/www` et servie à la WebView sous `https://matinbulle.local`. L’APK ne demande pas l’accès Internet : « Voir les versions sur GitHub » ouvre le navigateur du téléphone, à la demande. L’origine locale reste identique pour préserver les réglages existants.
+
+Dans **Réglages → Données**, « Enregistrer une sauvegarde » crée un JSON et « Ouvrir une sauvegarde » permet de le restaurer après confirmation. Pour une copie locale, choisis un dossier du téléphone dans le sélecteur Android. Le fichier n’est pas chiffré et ne contient pas le journal natif des alarmes ni les réglages système.
 
 Téléchargement : [la dernière release](https://github.com/RABI46/matinbulle/releases/latest). Android demande d'autoriser l'installation depuis une source inconnue ; l'APK est signé avec une clé de debug locale, donc fait pour l'installation directe, pas pour le Play Store.
 

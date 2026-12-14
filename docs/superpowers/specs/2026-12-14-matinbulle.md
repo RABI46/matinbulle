@@ -1,0 +1,2 @@
+# Matinbulle : fiabilité et confidentialité
+Le bouton de test affiche le résultat natif réel et ne touche pas à l'alarme habituelle. Les documents Android permettent un export et une restauration JSON locaux, avec confirmation avant remplacement. Le navigateur intégré ne charge que les ressources embarquées ; la consultation des versions reste volontaire et passe par le navigateur externe. Conserver l'origine et les clés de stockage, le nom de paquet et la signature inchangés. Cette branche ne déclenche pas de publication.

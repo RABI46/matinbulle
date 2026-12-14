@@ -88,19 +88,26 @@ public class AlarmReceiver extends BroadcastReceiver {
      * Sonnerie de test dans deux minutes, même application fermée. Elle a son
      * propre PendingIntent : elle ne remplace pas le réveil du lendemain.
      */
-    static void scheduleTest(Context context) {
+    static String scheduleTest(Context context) {
         AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-        if (am == null) return;
+        if (am == null) return "{\"status\":\"failed\"}";
         Intent intent = new Intent(context, AlarmReceiver.class).putExtra(EXTRA_TEST, true);
         PendingIntent ring = PendingIntent.getBroadcast(context, REQUEST_TEST, intent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         long at = System.currentTimeMillis() + 2 * 60_000L;
+        String status = "exact";
         try {
             am.setAlarmClock(new AlarmManager.AlarmClockInfo(at, null), ring);
         } catch (SecurityException refused) {
-            am.set(AlarmManager.RTC_WAKEUP, at, ring);
+            try {
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, ring);
+                status = "approximate";
+            } catch (RuntimeException failed) {
+                return "{\"status\":\"failed\"}";
+            }
         }
-        RingLog.add(context, "TEST", "dans 2 min");
+        RingLog.add(context, "TEST", status.equals("exact") ? "dans 2 min" : "horaire approximatif");
+        return "{\"status\":\"" + status + "\",\"at\":" + at + "}";
     }
 
     /** Instant encore confié au système (0 = rien de programmé). */

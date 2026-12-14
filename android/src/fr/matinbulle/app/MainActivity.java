@@ -18,6 +18,7 @@ import android.speech.tts.TextToSpeech;
 import android.speech.tts.Voice;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -25,8 +26,12 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import org.json.JSONObject;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Locale;
@@ -41,12 +46,17 @@ public class MainActivity extends Activity {
 
     /** Hôte fictif intercepté ; jamais résolu sur le réseau. */
     private static final String HOST = "matinbulle.local";
+    private static final String RELEASES = "https://github.com/RABI46/matinbulle/releases/latest";
+    private static final int EXPORT_BACKUP = 61;
+    private static final int IMPORT_BACKUP = 62;
+    private static final int BACKUP_LIMIT = 256 * 1024;
 
     private static final Map<String, String> MIMES = new HashMap<>();
 
     static {
         MIMES.put("html", "text/html");
         MIMES.put("js", "application/javascript");
+        MIMES.put("mjs", "application/javascript");
         MIMES.put("json", "application/json");
         MIMES.put("css", "text/css");
         MIMES.put("svg", "image/svg+xml");
@@ -66,10 +76,16 @@ public class MainActivity extends Activity {
     private Voice ttsVoice;
     private boolean ringing = false;
     private boolean askedFullScreen = false;
+    private String pendingBackup;
+    private boolean documentPending;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        if (state != null) {
+            pendingBackup = state.getString("pendingBackup");
+            documentPending = state.getBoolean("documentPending");
+        }
 
         web = new WebView(this);
         web.setBackgroundColor(0xFF14181D);
@@ -82,15 +98,24 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        s.setBlockNetworkLoads(true);
+        web.setWebChromeClient(new WebChromeClient());
 
         web.setWebViewClient(new WebViewClient() {
             @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return !request.isForMainFrame() || !isAppPage(request.getUrl());
+            }
+
+            @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                return serve(request.getUrl());
+                return "GET".equals(request.getMethod()) ? serve(request.getUrl()) : notFound();
             }
 
             @Override
             public void onPageFinished(WebView view, String url) {
+                if (!isAppPage(Uri.parse(url))) return;
                 view.evaluateJavascript(readAsset("www/bridge.js"), null);
                 if (ringing) triggerRingJs();
             }
@@ -241,9 +266,20 @@ public class MainActivity extends Activity {
         AlarmReceiver.schedule(this, at, wall, sound, rise);
     }
 
+    private static boolean isLocal(Uri uri) {
+        return uri != null && "https".equals(uri.getScheme()) && HOST.equals(uri.getHost())
+                && uri.getPort() == -1 && uri.getUserInfo() == null;
+    }
+
+    private static boolean isAppPage(Uri uri) {
+        if (!isLocal(uri)) return false;
+        String path = uri.getPath();
+        return "/index.html".equals(path) || "/".equals(path);
+    }
+
     /** Sert un fichier de assets/www, ou une 404 locale pour tout le reste. */
     private WebResourceResponse serve(Uri uri) {
-        if (uri == null || !HOST.equals(uri.getHost())) return null;
+        if (!isLocal(uri)) return notFound();
 
         String path = uri.getPath();
         if (path == null || path.isEmpty() || "/".equals(path)) path = "/index.html";
@@ -260,6 +296,11 @@ public class MainActivity extends Activity {
             if (Build.VERSION.SDK_INT >= 21) {
                 Map<String, String> headers = new HashMap<>();
                 headers.put("Cache-Control", "no-cache");
+                headers.put("X-Content-Type-Options", "nosniff");
+                headers.put("Content-Security-Policy", "default-src 'none'; script-src 'self'; "
+                        + "style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; "
+                        + "media-src 'self' blob:; frame-src 'none'; frame-ancestors 'none'; "
+                        + "base-uri 'none'; form-action 'none'");
                 response.setResponseHeaders(headers);
             }
             return response;
@@ -419,13 +460,8 @@ public class MainActivity extends Activity {
 
         /** Sonnerie de test dans deux minutes, application fermée comprise. */
         @JavascriptInterface
-        public void testAlarm() {
-            web.post(new Runnable() {
-                @Override
-                public void run() {
-                    AlarmReceiver.scheduleTest(MainActivity.this);
-                }
-            });
+        public String testAlarm() {
+            return AlarmReceiver.scheduleTest(MainActivity.this);
         }
 
         /** Impression système du mois (feuille #printSheet de la page). */
@@ -445,40 +481,26 @@ public class MainActivity extends Activity {
             });
         }
 
-        /** Ouvre un lien https dans le navigateur du téléphone. */
+        /** Ouvre uniquement la page officielle dans le navigateur système. */
         @JavascriptInterface
-        public void openUrl(final String url) {
-            if (url == null || !url.startsWith("https://")) return;
-            web.post(new Runnable() {
-                @Override
-                public void run() {
-                    try {
-                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
-                    } catch (RuntimeException missing) {
-                        // Aucun navigateur : rien à ouvrir.
-                    }
+        public void openReleases() {
+            runOnUiThread(() -> {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(RELEASES)));
+                } catch (RuntimeException ignored) {
+                    android.widget.Toast.makeText(MainActivity.this, "Navigateur indisponible.", android.widget.Toast.LENGTH_SHORT).show();
                 }
             });
         }
 
-        /** Partage la sauvegarde JSON (fichiers, Drive, courriel…). */
         @JavascriptInterface
-        public void share(final String name, final String text) {
-            web.post(new Runnable() {
-                @Override
-                public void run() {
-                    Intent send = new Intent(Intent.ACTION_SEND)
-                            .setType("application/json")
-                            .putExtra(Intent.EXTRA_SUBJECT,
-                                    name == null ? "Sauvegarde Matinbulle" : name)
-                            .putExtra(Intent.EXTRA_TEXT, text == null ? "" : text);
-                    try {
-                        startActivity(Intent.createChooser(send, "Sauvegarde Matinbulle"));
-                    } catch (RuntimeException missing) {
-                        // Aucune application de partage.
-                    }
-                }
-            });
+        public void saveBackup(String text) {
+            runOnUiThread(() -> launchDocument(true, text));
+        }
+
+        @JavascriptInterface
+        public void openBackup() {
+            runOnUiThread(() -> launchDocument(false, null));
         }
 
         /** Dernier état affiché par les widgets d'écran d'accueil. */
@@ -486,6 +508,106 @@ public class MainActivity extends Activity {
         public void widget(String json) {
             MatinbulleWidget.store(MainActivity.this, json);
             MatinbulleWidget.updateAll(MainActivity.this);
+        }
+    }
+
+    private void jsCallback(String callback, String argument) {
+        if (isFinishing() || isDestroyed() || web == null || !isAppPage(Uri.parse(web.getUrl() == null ? "" : web.getUrl()))) return;
+        web.evaluateJavascript("window." + callback + "?.(" + JSONObject.quote(argument) + ")", null);
+    }
+
+    private void backupStatus(String message) {
+        jsCallback("matinbulleBackupStatus", message);
+    }
+
+    private void launchDocument(boolean save, String text) {
+        if (documentPending) return;
+        if (save && (text == null || text.length() > BACKUP_LIMIT
+                || text.getBytes(StandardCharsets.UTF_8).length > BACKUP_LIMIT)) {
+            backupStatus("Sauvegarde trop volumineuse.");
+            return;
+        }
+        Intent picker = new Intent(save ? Intent.ACTION_CREATE_DOCUMENT : Intent.ACTION_OPEN_DOCUMENT);
+        picker.addCategory(Intent.CATEGORY_OPENABLE);
+        picker.setType(save ? "application/json" : "*/*");
+        if (save) picker.putExtra(Intent.EXTRA_TITLE, "matinbulle-sauvegarde.json");
+        pendingBackup = text;
+        documentPending = true;
+        try {
+            startActivityForResult(picker, save ? EXPORT_BACKUP : IMPORT_BACKUP);
+        } catch (RuntimeException missing) {
+            pendingBackup = null;
+            documentPending = false;
+            backupStatus("Sélecteur de fichiers indisponible.");
+        }
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putString("pendingBackup", pendingBackup);
+        outState.putBoolean("documentPending", documentPending);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != IMPORT_BACKUP && requestCode != EXPORT_BACKUP) return;
+        String payload = pendingBackup;
+        pendingBackup = null;
+        Uri uri = data == null ? null : data.getData();
+        if (resultCode != RESULT_OK || uri == null || !"content".equals(uri.getScheme())) {
+            documentPending = false;
+            backupStatus("Opération annulée.");
+            return;
+        }
+        new Thread(() -> {
+            try {
+                if (requestCode == EXPORT_BACKUP) {
+                    if (payload == null) throw new IOException("Sauvegarde manquante");
+                    try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
+                        if (out == null) throw new IOException("Fichier indisponible");
+                        out.write(payload.getBytes(StandardCharsets.UTF_8));
+                    }
+                    runOnUiThread(() -> {
+                        documentPending = false;
+                        backupStatus("Sauvegarde enregistrée.");
+                    });
+                } else {
+                    final String restored = readBackup(uri);
+                    runOnUiThread(() -> {
+                        documentPending = false;
+                        if (isFinishing() || isDestroyed()) return;
+                        new AlertDialog.Builder(this)
+                                .setTitle("Restaurer la sauvegarde ?")
+                                .setMessage("Les réglages, profils et étoiles actuels seront remplacés si le fichier est valide.")
+                                .setNegativeButton("Annuler", (dialog, which) -> backupStatus("Restauration annulée."))
+                                .setPositiveButton("Restaurer", (dialog, which) -> jsCallback("matinbulleRestoreBackup", restored))
+                                .show();
+                    });
+                }
+            } catch (IOException | RuntimeException error) {
+                runOnUiThread(() -> {
+                    documentPending = false;
+                    backupStatus("Impossible de lire ou d’enregistrer ce fichier (limite : 256 Kio).");
+                });
+            }
+        }, "matinbulle-documents").start();
+    }
+
+    private String readBackup(Uri uri) throws IOException {
+        try (InputStream in = getContentResolver().openInputStream(uri);
+                ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            if (in == null) throw new IOException("Fichier indisponible");
+            byte[] buf = new byte[8192];
+            int count;
+            while ((count = in.read(buf)) != -1) {
+                if (out.size() + count > BACKUP_LIMIT) throw new IOException("Fichier trop volumineux");
+                out.write(buf, 0, count);
+            }
+            String text = StandardCharsets.UTF_8.newDecoder()
+                    .decode(java.nio.ByteBuffer.wrap(out.toByteArray())).toString();
+            return text.startsWith("\uFEFF") ? text.substring(1) : text;
         }
     }
 

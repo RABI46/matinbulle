@@ -21,6 +21,7 @@ import {
   zonedDate,
 } from "./logic.js";
 import { SOUNDS, schedulePhrase } from "./sounds.js";
+import { alarmTestMessage, validateBackup, restoreBackup } from "./safety.mjs";
 
 const KEY = "matinbulle.v1";
 const APP_VERSION = "1.2.1";
@@ -827,7 +828,7 @@ function resetRoutine() {
 function renderProfile() {
   const profile = activeProfile();
   $("profileSelect").innerHTML = profiles.list
-    .map((p) => `<option value="${p.id}">${escapeHTML(p.name)}</option>`)
+    .map((p) => `<option value="${escapeHTML(p.id)}">${escapeHTML(p.name)}</option>`)
     .join("");
   $("profileSelect").value = profile.id;
   $("profileName").value = profile.name;
@@ -1093,15 +1094,15 @@ $("healthList").addEventListener("click", (event) => {
 $("healthRefresh").addEventListener("click", refreshHealth);
 
 $("healthTest").addEventListener("click", () => {
+  const bridge = window.AndroidBridge;
+  let result = null;
   try {
-    window.AndroidBridge?.testAlarm?.();
-    $("healthNote").textContent =
-      "Test programmé : le réveil sonnera dans 2 minutes, même application fermée.";
-    announce("Test du réveil programmé dans deux minutes.");
-    refreshHealth();
+    if (bridge) result = JSON.parse(bridge.testAlarm()) || { status: "failed" };
   } catch {
-    $("healthNote").textContent = "Le test n'est disponible que dans l'application Android.";
+    result = { status: "failed" };
   }
+  $("healthNote").textContent = alarmTestMessage(result, zoneOf());
+  refreshHealth();
 });
 
 /* ---------- sauvegarde, restauration, impression ---------- */
@@ -1124,14 +1125,10 @@ function backupText() {
 $("exportData").addEventListener("click", () => {
   const text = backupText();
   const bridge = window.AndroidBridge;
-  if (bridge?.share) {
-    try {
-      bridge.share("matinbulle-sauvegarde.json", text);
-      $("dataNote").textContent = "Sauvegarde envoyée au partage.";
-      return;
-    } catch {
-      // Repli sur le téléchargement du navigateur.
-    }
+  if (bridge?.saveBackup) {
+    $("dataNote").textContent = "Choisis où enregistrer le fichier.";
+    bridge.saveBackup(text);
+    return;
   }
   const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
   const link = document.createElement("a");
@@ -1142,26 +1139,33 @@ $("exportData").addEventListener("click", () => {
   $("dataNote").textContent = "Sauvegarde téléchargée.";
 });
 
-$("importBtn").addEventListener("click", () => {
+const restoreKeys = {alarm: KEY, profiles: PROFILES_KEY, stars: STARS_KEY, prefs: PREFS_KEY};
+
+function applyBackup(text) {
+  let snapshot;
   try {
-    const data = JSON.parse($("importData").value);
-    if (!data || typeof data !== "object") throw new Error("format");
-    if (data.profiles && Array.isArray(data.profiles.list) && data.profiles.list.length) {
-      localStorage.setItem(PROFILES_KEY, JSON.stringify(data.profiles));
-    }
-    if (data.stars && typeof data.stars === "object") {
-      localStorage.setItem(STARS_KEY, JSON.stringify(data.stars));
-    }
-    if (data.prefs && typeof data.prefs === "object") {
-      localStorage.setItem(PREFS_KEY, JSON.stringify(data.prefs));
-    }
-    if (data.alarm && typeof data.alarm === "object") {
-      localStorage.setItem(KEY, JSON.stringify(data.alarm));
-    }
-    $("dataNote").textContent = "Sauvegarde restaurée, rechargement…";
-    setTimeout(() => location.reload(), 600);
+    snapshot = validateBackup(text, SOUNDS.map(sound => sound.id));
   } catch {
-    $("dataNote").textContent = "JSON illisible : rien n'a été modifié.";
+    $("dataNote").textContent = "Sauvegarde illisible ou incompatible : rien n’a été modifié.";
+    return;
+  }
+  try {
+    restoreBackup(localStorage, restoreKeys, snapshot);
+  } catch {
+    $("dataNote").textContent = "Impossible d’écrire la sauvegarde. Vérifie l’espace disponible.";
+    return;
+  }
+  $("dataNote").textContent = "Sauvegarde restaurée.";
+  location.reload();
+}
+
+window.matinbulleBackupStatus = (message) => { $("dataNote").textContent = message; };
+window.matinbulleRestoreBackup = applyBackup;
+$("openBackup").hidden = !window.AndroidBridge?.openBackup;
+$("openBackup").addEventListener("click", () => window.AndroidBridge?.openBackup?.());
+$("importBtn").addEventListener("click", () => {
+  if (window.confirm("Remplacer les réglages, profils et étoiles par cette sauvegarde ?")) {
+    applyBackup($("importData").value);
   }
 });
 
@@ -1214,7 +1218,13 @@ function newerThan(tag) {
   return false;
 }
 
+if (window.AndroidBridge?.openReleases) $("checkUpdate").textContent = "Voir les versions sur GitHub";
 $("checkUpdate").addEventListener("click", async () => {
+  if (window.AndroidBridge?.openReleases) {
+    $("updateNote").textContent = "GitHub s’ouvre dans le navigateur.";
+    window.AndroidBridge.openReleases();
+    return;
+  }
   $("updateNote").textContent = "Recherche de la dernière version…";
   try {
     const response = await fetch("https://api.github.com/repos/RABI46/matinbulle/releases/latest", {
@@ -1228,8 +1238,7 @@ $("checkUpdate").addEventListener("click", async () => {
       link.className = "btn btn--ghost btn--sm";
       link.textContent = "Télécharger";
       link.addEventListener("click", () => {
-        if (window.AndroidBridge?.openUrl) window.AndroidBridge.openUrl(release.html_url);
-        else window.open(release.html_url, "_blank", "noopener");
+        window.open("https://github.com/RABI46/matinbulle/releases/latest", "_blank", "noopener");
       });
       $("updateNote").append(link);
     } else {
