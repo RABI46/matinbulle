@@ -78,12 +78,12 @@ assert.equal(formatMinutes(0), "C'est l'heure");
 
 // rampé d'aube : 5 paliers, 12 minutes, interpolation continue
 assert.equal(DAWN.length, 5);
-assert.equal(DAWN[0].hex, "#14181D");
-assert.equal(DAWN[4].hex, "#6E4630");
-assert.equal(dawnAt(0), "#14181D");
-assert.equal(dawnAt(180), "#2A2320");
-assert.equal(dawnAt(720), "#6E4630");
-assert.equal(dawnAt(900), "#6E4630", "plafonne après 12 min");
+assert.equal(DAWN[0].hex, "#101B25");
+assert.equal(DAWN[4].hex, "#354E60");
+assert.equal(dawnAt(0), "#101B25");
+assert.equal(dawnAt(180), "#1A2B39");
+assert.equal(dawnAt(720), "#354E60");
+assert.equal(dawnAt(900), "#354E60", "plafonne après 12 min");
 const red = (hex) => parseInt(hex.slice(1, 3), 16);
 assert.ok(red(dawnAt(90)) > red(dawnAt(0)) && red(dawnAt(90)) < red(dawnAt(180)), "interpole entre deux paliers");
 

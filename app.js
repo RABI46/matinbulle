@@ -336,6 +336,7 @@ function showTab(name) {
     tab.setAttribute("aria-selected", String(tab.dataset.target === name));
   });
   $("phone").dataset.theme = THEME[name];
+  $("phone").dataset.panel = name;
   $("main").scrollTop = 0;
   if (name !== "reveil") renderGauge(wallClock());
   if (name === "reglages") refreshHealth();
@@ -619,9 +620,12 @@ function renderRoutine() {
   $("stepNote").textContent = done ? "Sortie prête. Bonne journée." : current.note;
   $("stepTimer").textContent = done ? "C'est l'heure" : formatMinutes(remaining);
   $("stepTimer").dataset.done = String(remaining === 0 || done);
-  $("stepBar").style.width = done || !current ? "0%" : `${(remaining / current.seconds) * 100}%`;
+  $("stepBar").style.setProperty("--step-progress", done || !current ? "0%" : `${(remaining / current.seconds) * 100}%`);
+  const following = !done && STEPS[step + 1];
+  $("routineNext").hidden = !following;
+  $("nextStepName").textContent = following?.name || "";
   const focus = prefs.oneThing && started && !finished;
-  $("stepNext").textContent = done ? "Revenir au début" : started ? (focus ? "C’est fait" : "Étape suivante") : "Démarrer";
+  $("stepNext").textContent = done ? "Revenir au début" : started ? "C’est fait" : "Démarrer";
   $("routineLede").textContent = express ? "Routine express · ne change pas la routine habituelle."
     : `Une étape à la fois. ${routineMinutes(STEPS)} minutes jusqu’au départ.`;
   $("stepRestart").disabled = done || !started;
@@ -1337,7 +1341,8 @@ function dueNow(now) {
 function tick() {
   const now = new Date();
   const wall = wallClock(now);
-  $("today").textContent = todayFmt.format(wall);
+  const todayLabel = todayFmt.format(wall);
+  if ($("today").textContent !== todayLabel) $("today").textContent = todayLabel;
   if (dayStamp(wall) !== shownDay) renderStars();
   renderAlarm(now);
   if (running) {

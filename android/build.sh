@@ -25,6 +25,8 @@ mkdir -p "$OUT/assets/www" "$OUT/assets/sounds" "$OUT/gen" "$OUT/classes" "$OUT/
 echo "== pages embarquées =="
 cp "$ROOT/index.html" "$ROOT/app.js" "$ROOT/logic.js" "$ROOT/safety.mjs" "$ROOT/flexible.mjs" "$ROOT/sounds.js" "$ROOT/styles.css" \
   "$OUT/assets/www/"
+mkdir -p "$OUT/assets/www/assets"
+cp "$ROOT/assets/bleu-de-brume.webp" "$OUT/assets/www/assets/"
 cp "$AND/bridge.js" "$OUT/assets/www/bridge.js"
 cp "$AND/fonts/fonts.css" "$OUT/assets/www/"
 cp "$AND"/fonts/*.woff2 "$OUT/assets/www/"

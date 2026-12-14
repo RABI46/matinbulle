@@ -27,57 +27,7 @@
   <body>
     <a class="skip" href="#main">Aller au contenu</a>
 
-    <div class="phone" id="phone" data-theme="nuit">
-      <div class="bubbles" aria-hidden="true">
-        <i style="--s: 64px; --t: 26s; --d: -4s; --dx: 26px"></i>
-        <i style="--s: 34px; --t: 19s; --d: -11s; --dx: -30px"></i>
-        <i style="--s: 48px; --t: 31s; --d: -21s; --dx: 40px"></i>
-        <i style="--s: 22px; --t: 16s; --d: -7s; --dx: -18px"></i>
-        <i style="--s: 74px; --t: 36s; --d: -28s; --dx: -42px"></i>
-        <i style="--s: 28px; --t: 22s; --d: -15s; --dx: 22px"></i>
-      </div>
-
-      <!-- Illustration originale de fond : nuages rouges dans la nuit. -->
-      <svg
-        class="akatsuki"
-        viewBox="0 0 430 900"
-        preserveAspectRatio="xMidYMid slice"
-        aria-hidden="true"
-        focusable="false"
-      >
-        <defs>
-          <radialGradient id="akGlow" cx="50%" cy="50%" r="50%">
-            <stop offset="0" stop-color="#E06A3C" stop-opacity=".26" />
-            <stop offset="1" stop-color="#C2410C" stop-opacity="0" />
-          </radialGradient>
-          <linearGradient id="akCloud" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#E06A3C" stop-opacity=".3" />
-            <stop offset="1" stop-color="#8C2F1A" stop-opacity=".14" />
-          </linearGradient>
-        </defs>
-        <circle cx="336" cy="128" r="132" fill="url(#akGlow)" />
-        <circle cx="336" cy="128" r="52" fill="#F2C078" opacity=".08" />
-        <circle cx="336" cy="128" r="52" fill="none" stroke="#F2C078" stroke-opacity=".16" />
-        <g fill="url(#akCloud)">
-          <ellipse cx="76" cy="748" rx="126" ry="38" />
-          <circle cx="16" cy="728" r="34" />
-          <circle cx="70" cy="702" r="50" />
-          <circle cx="128" cy="726" r="38" />
-        </g>
-        <g fill="url(#akCloud)" opacity=".72">
-          <ellipse cx="368" cy="588" rx="92" ry="26" />
-          <circle cx="320" cy="574" r="26" />
-          <circle cx="362" cy="556" r="34" />
-          <circle cx="404" cy="574" r="26" />
-        </g>
-        <g fill="url(#akCloud)" opacity=".5">
-          <ellipse cx="58" cy="236" rx="68" ry="20" />
-          <circle cx="26" cy="224" r="19" />
-          <circle cx="58" cy="212" r="25" />
-          <circle cx="92" cy="224" r="19" />
-        </g>
-      </svg>
-
+    <div class="phone" id="phone" data-theme="nuit" data-panel="reveil">
       <header class="topbar">
         <p class="brand"><span class="brand-dot" aria-hidden="true"></span>Matinbulle</p>
         <p class="today" id="today"></p>
@@ -173,27 +123,46 @@
           <section class="dawn" aria-labelledby="dawnTitle">
             <h2 class="dawn-title" id="dawnTitle">Rampé d'aube en 12 min</h2>
             <ol class="dawn-ramp">
-              <li aria-label="0 minute"><span class="dawn-chip" style="--c: #14181D"></span><span class="dawn-at">0</span></li>
-              <li aria-label="3 minutes"><span class="dawn-chip" style="--c: #2A2320"></span><span class="dawn-at">3</span></li>
-              <li aria-label="6 minutes"><span class="dawn-chip" style="--c: #3A2A22"></span><span class="dawn-at">6</span></li>
-              <li aria-label="9 minutes"><span class="dawn-chip" style="--c: #5A3A29"></span><span class="dawn-at">9</span></li>
-              <li aria-label="12 minutes"><span class="dawn-chip" style="--c: #6E4630"></span><span class="dawn-at">12</span></li>
+              <li aria-label="0 minute"><span class="dawn-chip" style="--c: #101B25"></span><span class="dawn-at">0</span></li>
+              <li aria-label="3 minutes"><span class="dawn-chip" style="--c: #1A2B39"></span><span class="dawn-at">3</span></li>
+              <li aria-label="6 minutes"><span class="dawn-chip" style="--c: #233849"></span><span class="dawn-at">6</span></li>
+              <li aria-label="9 minutes"><span class="dawn-chip" style="--c: #2C4354"></span><span class="dawn-at">9</span></li>
+              <li aria-label="12 minutes"><span class="dawn-chip" style="--c: #354E60"></span><span class="dawn-at">12</span></li>
             </ol>
             <p class="note">
-              Le fond glisse du gris nuit au brun aube, puis passe au jour seulement après le maintien de 1,5 s.
+              Le fond glisse du bleu nuit au bleu d’aube, puis passe au jour seulement après le maintien de 1,5 s.
             </p>
           </section>
         </section>
 
         <!-- Routine : mode jour -->
         <section class="panel" id="panel-routine" role="tabpanel" aria-labelledby="tab-routine" hidden>
-          <h1 class="screen-title">Routine du matin</h1>
-          <p class="lede" id="routineLede">Une étape à la fois. 31 minutes jusqu'au départ.</p>
-
-          <div class="btn-row routine-modes">
-            <button class="btn btn--ghost btn--sm" id="startExpress" type="button">On est en retard</button>
-            <button class="btn btn--ghost btn--sm" id="routineFocus" type="button" aria-pressed="false">Une chose à la fois</button>
+          <h1 class="sr-only">Routine du matin</h1>
+          <div class="routine-hero" id="stepCard">
+            <p class="step-index" id="stepIndex">Étape 1 sur 6</p>
+            <div class="routine-step-grid">
+              <div class="routine-step-body">
+                <h2 class="step-name" id="stepName">Se lever</h2>
+                <p class="step-timer" id="stepTimer" role="timer" aria-live="off">1 min</p>
+              </div>
+              <div class="bar" aria-hidden="true"><span id="stepBar"></span></div>
+            </div>
           </div>
+          <div class="routine-action">
+            <p class="routine-next" id="routineNext">Ensuite : <strong id="nextStepName">Se laver</strong></p>
+            <button class="btn" id="stepNext" type="button">Démarrer</button>
+            <button class="btn btn--ghost" id="startExpress" type="button">On est en retard</button>
+          </div>
+          <div class="routine-detail">
+            <p class="step-note" id="stepNote">Les deux pieds au sol, puis debout.</p>
+            <p class="value" id="routineLede">Une étape à la fois. 31 minutes jusqu'au départ.</p>
+            <div class="btn-row routine-modes">
+              <button class="btn btn--ghost btn--sm" id="routineFocus" type="button" aria-pressed="false">Une chose à la fois</button>
+              <button class="btn btn--ghost btn--sm" id="stepReset" type="button">Recommencer</button>
+              <button class="btn btn--ghost btn--sm step-restart" id="stepRestart" type="button" disabled>
+                Remettre l'étape à zéro
+              </button>
+            </div>
           <section class="card gauge-card" id="gaugeCard" data-level="large" aria-labelledby="gaugeLabel">
             <div class="gauge" id="gauge" role="img" aria-label="Temps restant avant le départ">
               <span class="gauge-fill" id="gaugeFill"></span>
@@ -205,21 +174,6 @@
               <p class="gauge-dep" id="gaugeDep">Départ à 07:46</p>
             </div>
           </section>
-
-          <div class="card step-card" id="stepCard">
-            <p class="step-index" id="stepIndex">Étape 1 sur 6</p>
-            <h2 class="step-name" id="stepName">Se lever</h2>
-            <p class="step-note" id="stepNote">Les deux pieds au sol, puis debout.</p>
-            <p class="step-timer" id="stepTimer" role="timer" aria-live="off">1 min</p>
-            <div class="bar" aria-hidden="true"><span id="stepBar"></span></div>
-            <div class="btn-row">
-              <button class="btn" id="stepNext">Démarrer</button>
-              <button class="btn btn--ghost" id="stepReset">Recommencer</button>
-            </div>
-            <button class="btn btn--ghost btn--sm step-restart" id="stepRestart" disabled>
-              Remettre l'étape à zéro
-            </button>
-          </div>
 
           <ol class="steps" id="stepsList"></ol>
 
@@ -268,6 +222,7 @@
             ></ol>
             <p class="note">Les 30 derniers jours, du plus ancien à aujourd'hui. Une étoile par étape et par jour (6 le matin, 3 le soir).</p>
           </section>
+          </div>
         </section>
 
         <!-- Réglages : santé, profil, confort, données -->

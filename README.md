@@ -80,33 +80,21 @@ Chaque étape est annoncée à voix haute par `speechSynthesis`, en français (`
 
 L'interrupteur « Annonces vocales » coupe la voix immédiatement, et « Recommencer » interrompt l'annonce en cours. Sans synthèse vocale disponible, la maquette reste utilisable : les annonces sont simplement muettes.
 
-## Tokens couleur
+## Bleu de brume
 
-Extrait de `:root` dans `styles.css` (la liste complète, 41 tokens, est dans le fichier) :
+La routine affiche l’étape et le temps restant avant les détails. Le bouton « C’est fait » valide l’étape ; « On est en retard » ouvre la routine express. Le mode « Une chose à la fois » masque également l’aperçu de l’étape suivante. Rien ne change dans le stockage des réglages.
 
-| token | valeur | usage |
-| --- | --- | --- |
-| `--nuit-900` | `#14181D` | fond de nuit |
-| `--nuit-800` | `#1B2026` | carte de nuit |
-| `--aube-800` | `#5A3A29` | palier 9 min, widget Défi |
-| `--aube-700` | `#6E4630` | dernier palier d'aube |
-| `--ambre-400` | `#F2C078` | heure et accents de nuit |
-| `--creme-nuit` | `#F4E9DE` | texte de nuit |
-| `--jour-50` | `#FBF6EE` | fond de jour |
-| `--carte` | `#FFFCF7` | carte de jour |
-| `--encre-900` | `#241F1B` | texte de jour |
-| `--action-jour` | `#C2410C` | seule couleur d'action, jour |
-| `--action-nuit` | `#F2A24E` | seule couleur d'action, nuit |
-| `--temps-large` | `#33543E` | niveau « Large » |
-| `--temps-presse` | `#6B4A08` | niveau « On accélère » |
-| `--temps-partir` | `#8C3A26` | niveau « C'est l'heure » |
-| `--temps-large-nuit` | `#7FB08D` | « Large » sur fond nuit |
-| `--temps-presse-nuit` | `#E3B24B` | « On accélère » sur fond nuit |
-| `--temps-partir-nuit` | `#F08A6A` | « C'est l'heure » sur fond nuit |
+| Usage | Palette |
+| --- | --- |
+| Fond jour / surface | `#F1F6FA` / `#FFFFFF` |
+| Brume du matin | `#CDE5ED` |
+| Encre / action | `#0D1D2B` / `#183245` |
+| Nuit / dernier palier d’aube | `#101B25` / `#354E60` |
+| Accent chaud | `#F3BA82` |
 
-Un niveau de temps est toujours doublé d'un mot : la couleur ne porte jamais l'information seule.
+Les couleurs d’état sont toujours accompagnées d’un libellé. Les contrastes sont vérifiés dans `check.mjs`.
 
-## Captures
+## Captures historiques (avant Bleu de brume)
 
 Les 17 captures de `shots/` ont été prises pendant la vérification, une par état d'écran. Elles ne sont pas chargées par la maquette : ce sont des documents, pas des ressources.
 

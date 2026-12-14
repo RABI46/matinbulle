@@ -77,11 +77,11 @@ export const formatMinutes = (s) => (s <= 0 ? "C'est l'heure" : `${Math.ceil(s /
 
 /** Rampé d'aube : 5 paliers sur 12 minutes, interpolation sRGB. */
 export const DAWN = [
-  { at: 0, hex: "#14181D" },
-  { at: 180, hex: "#2A2320" },
-  { at: 360, hex: "#3A2A22" },
-  { at: 540, hex: "#5A3A29" },
-  { at: 720, hex: "#6E4630" },
+  { at: 0, hex: "#101B25" },
+  { at: 180, hex: "#1A2B39" },
+  { at: 360, hex: "#233849" },
+  { at: 540, hex: "#2C4354" },
+  { at: 720, hex: "#354E60" },
 ];
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
